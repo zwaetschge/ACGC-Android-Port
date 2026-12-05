@@ -43,7 +43,9 @@ import java.util.Locale;
  */
 public class MainActivity extends Activity {
 
-    private enum Purpose { US_DISC, EU_DISC, HD_ZIP, ACDX_SOURCE }
+    private enum Purpose { US_DISC, EU_DISC, HD_ZIP, ACDX_SOURCE, IMPORT_SAVE }
+
+    private static final int REQ_EXPORT_SAVE = 200;
 
     // palette
     private static final int BG_TOP = 0xFF0E2A22, BG_BOTTOM = 0xFF1B4334;
@@ -72,6 +74,12 @@ public class MainActivity extends Activity {
         setContentView(scroll);
         getWindow().setStatusBarColor(BG_TOP);
         getWindow().setNavigationBarColor(BG_BOTTOM);
+        if (Storage.needsMigration(this)) {
+            runTask(getString(R.string.app_name), pd -> {
+                step(pd, getString(R.string.storage_migrating));
+                Storage.migrate(this);
+            });
+        }
     }
 
     @Override
@@ -119,9 +127,11 @@ public class MainActivity extends Activity {
         root.addView(hint);
 
         // cards, two columns on wide screens
-        View[] cards = {discCard(rom), hdCard(), languageCard(), controlsCard(), multiplayerCard(), deluxeCard()};
+        View[] cards = {discCard(rom), saveCard(), hdCard(), languageCard(), videoCard(), controlsCard(), multiplayerCard(), deluxeCard()};
         if (getResources().getConfiguration().screenWidthDp >= 700) {
-            for (int i = 0; i < cards.length; i += 2) root.addView(pair(cards[i], cards[i + 1]));
+            for (int i = 0; i < cards.length; i += 2) {
+                root.addView(pair(cards[i], i + 1 < cards.length ? cards[i + 1] : null));
+            }
         } else {
             for (View c : cards) root.addView(c, cardParams(false));
         }
@@ -192,6 +202,67 @@ public class MainActivity extends Activity {
                     this::createTranslation), chooser);
         }
         return c;
+    }
+
+    private View saveCard() {
+        LinearLayout c = card("💾", getString(R.string.save_title));
+        boolean has = SaveManager.hasSave(this);
+        String date = SaveManager.formattedDate(this);
+        status(c, has ? GREEN : GREY, has && date != null
+                ? getString(R.string.save_present, date)
+                : getString(R.string.save_none));
+        desc(c, getString(R.string.save_desc));
+        if (has) {
+            actions(c,
+                    pill(getString(R.string.save_import), GHOST, TEXT, this::confirmImportSave),
+                    pill(getString(R.string.save_export), GHOST, TEXT, this::exportSave));
+        } else {
+            actions(c, pill(getString(R.string.save_import), GREEN, ON_ACCENT, () -> pickFile(Purpose.IMPORT_SAVE)));
+        }
+        return c;
+    }
+
+    private View videoCard() {
+        LinearLayout c = card("🖥", getString(R.string.video_title));
+        int height = GameActivity.renderHeight(this);
+        String orient = GameActivity.orientation(this);
+        String resText = height > 0 ? getString(R.string.video_res, height) : getString(R.string.video_native);
+        String orientLabel = orientationLabel(orient);
+        status(c, GREEN, resText + " · " + orientLabel);
+        desc(c, getString(R.string.video_desc));
+        actions(c,
+                pill(getString(R.string.video_change), GHOST, TEXT, () -> {
+                    GameActivity.setRenderHeight(this, GameActivity.nextRenderHeight(height));
+                    build();
+                }),
+                pill(getString(R.string.video_orient_btn, orientLabel), GHOST, TEXT, () -> {
+                    GameActivity.setOrientation(this, GameActivity.nextOrientation(orient));
+                    build();
+                }));
+        return c;
+    }
+
+    private String orientationLabel(String mode) {
+        if (GameActivity.ORIENT_LANDSCAPE.equals(mode)) return getString(R.string.video_orient_landscape);
+        if (GameActivity.ORIENT_PORTRAIT.equals(mode)) return getString(R.string.video_orient_portrait);
+        return getString(R.string.video_orient_auto);
+    }
+
+    private void confirmImportSave() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.save_import)
+                .setMessage(R.string.save_import_confirm)
+                .setPositiveButton(R.string.save_import, (d, w) -> pickFile(Purpose.IMPORT_SAVE))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void exportSave() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, SaveManager.SAVE_NAME);
+        startActivityForResult(i, REQ_EXPORT_SAVE);
     }
 
     private View controlsCard() {
@@ -553,13 +624,28 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        int idx = requestCode - 100;
-        if (idx < 0 || idx >= Purpose.values().length || resultCode != RESULT_OK || data == null) return;
+        if (resultCode != RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (uri == null) return;
+        if (requestCode == REQ_EXPORT_SAVE) {
+            runTask(getString(R.string.save_title), pd -> {
+                SaveManager.exportSave(this, uri);
+                runOnUiThread(() -> toast(getString(R.string.save_exported)));
+            });
+            return;
+        }
+        int idx = requestCode - 100;
+        if (idx < 0 || idx >= Purpose.values().length) return;
         Purpose p = Purpose.values()[idx];
         if (p == Purpose.ACDX_SOURCE) {
             buildDeluxe(uri); // read in place, a full disc image is 1.4 GB
+            return;
+        }
+        if (p == Purpose.IMPORT_SAVE) {
+            runTask(getString(R.string.save_title), pd -> {
+                SaveManager.importSave(this, uri);
+                runOnUiThread(() -> toast(getString(R.string.save_imported)));
+            });
             return;
         }
         runTask(getString(R.string.import_title), pd -> {
@@ -593,6 +679,7 @@ public class MainActivity extends Activity {
                     installHd(pd, tmp);
                     break;
                 case ACDX_SOURCE:
+                case IMPORT_SAVE:
                     break;
             }
         } finally {
@@ -795,7 +882,7 @@ public class MainActivity extends Activity {
     private LinearLayout pair(View a, View b) {
         LinearLayout r = new LinearLayout(this);
         r.addView(a, cardParams(true));
-        r.addView(b, cardParams(true));
+        r.addView(b != null ? b : new View(this), cardParams(true));
         return r;
     }
 

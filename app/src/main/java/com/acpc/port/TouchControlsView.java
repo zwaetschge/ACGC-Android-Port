@@ -57,13 +57,17 @@ public class TouchControlsView extends View {
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    // main stick: floats to where the thumb lands inside the left zone
+    // main stick: floats to where the thumb lands inside the left zone (landscape)
+    // or anywhere open in the lower control deck (portrait, left or right thumb)
     private float stickBaseX, stickBaseY, stickHomeX, stickHomeY, stickRadius;
     private float stickKnobX, stickKnobY;
     private int stickPointer = -1;
     // C-stick: fixed small pad
     private float cBaseX, cBaseY, cRadius, cKnobX, cKnobY;
     private int cPointer = -1;
+
+    private boolean isPortrait;
+    private float portraitDeckTop;
 
     private int lastButtons = -1, lastSx, lastSy, lastCx, lastCy;
     private int pressed;
@@ -77,12 +81,25 @@ public class TouchControlsView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int ow, int oh) {
+        isPortrait = h > w;
+        if (isPortrait) {
+            layoutPortrait(w, h);
+        } else {
+            layoutLandscape(w, h);
+        }
+        // Reset active pointers cleanly on orientation change
+        stickPointer = cPointer = -1;
+        stickBaseX = stickKnobX = stickHomeX;
+        stickBaseY = stickKnobY = stickHomeY;
+        cKnobX = cBaseX;
+        cKnobY = cBaseY;
+    }
+
+    private void layoutLandscape(int w, int h) {
         float u = Math.min(w, h) / 100f; // 1% of the short side
         stickRadius = 13 * u;
         stickHomeX = 18 * u;
         stickHomeY = h - 20 * u;
-        stickBaseX = stickKnobX = stickHomeX;
-        stickBaseY = stickKnobY = stickHomeY;
 
         float ax = w - 19 * u, ay = h - 50 * u, br = 7.5f * u; // above the clock HUD
         place(BTN_A, ax, ay, br);
@@ -91,8 +108,8 @@ public class TouchControlsView extends View {
         place(BTN_Y, ax - 5 * u, ay - 13 * u, br * 0.65f);
 
         cRadius = 7 * u;
-        cBaseX = cKnobX = ax - 17 * u;
-        cBaseY = cKnobY = ay - 24 * u;
+        cBaseX = ax - 17 * u;
+        cBaseY = ay - 24 * u;
 
         float dx = stickHomeX, dy = stickHomeY - 34 * u, dr = 4.2f * u;
         place(BTN_UP, dx, dy - 7 * u, dr);
@@ -109,6 +126,68 @@ public class TouchControlsView extends View {
         stroke.setStrokeWidth(0.5f * u);
     }
 
+    /**
+     * Portrait layout: the 4:3 game renders in the top region (matching pc_gx.c),
+     * leaving the lower region as a dedicated touch deck. Utility/face buttons sit
+     * neatly in the upper part of the deck, leaving a large open bottom area where
+     * either thumb (including right-thumb one-handed play) can press anywhere to
+     * anchor and drag the floating analog stick.
+     */
+    private void layoutPortrait(int w, int h) {
+        float u = w / 100f; // 1% of screen width
+        float gameH = Math.min(h, w * 3f / 4f);
+        float gameTop = (h - gameH) * 0.06f;
+        portraitDeckTop = gameTop + gameH;
+        float deckH = h - portraitDeckTop;
+
+        // Top utility strip directly below the 4:3 game screen
+        float py = portraitDeckTop + Math.min(3.5f * u, deckH * 0.04f);
+        float ph = Math.min(6.2f * u, deckH * 0.09f);
+        float pw = 20.5f * u;
+        float gap = (w - 6 * u - 4 * pw) / 3f;
+        float x0 = 3 * u;
+        rect(TRIG_L, new RectF(x0, py, x0 + pw, py + ph));
+        rect(BTN_START, new RectF(x0 + (pw + gap), py, x0 + (pw + gap) + pw, py + ph));
+        rect(TRIG_Z, new RectF(x0 + 2 * (pw + gap), py, x0 + 2 * (pw + gap) + pw, py + ph));
+        rect(TRIG_R, new RectF(x0 + 3 * (pw + gap), py, x0 + 3 * (pw + gap) + pw, py + ph));
+
+        // Upper control band: D-pad (left), C-stick (center-left), A/B/X/Y (right)
+        float bandY = py + ph + Math.min(20f * u, deckH * 0.27f);
+        float dr = Math.min(4.4f * u, deckH * 0.06f);
+        float dx = 16.5f * u;
+        place(BTN_UP, dx, bandY - 7.4f * u, dr);
+        place(BTN_DOWN, dx, bandY + 7.4f * u, dr);
+        place(BTN_LEFT, dx - 7.4f * u, bandY, dr);
+        place(BTN_RIGHT, dx + 7.4f * u, bandY, dr);
+
+        cRadius = Math.min(7.2f * u, deckH * 0.10f);
+        cBaseX = 41f * u;
+        cBaseY = bandY;
+
+        float br = Math.min(7.8f * u, deckH * 0.105f);
+        float ax = 80f * u;
+        float ay = bandY + 2f * u;
+        place(BTN_A, ax, ay, br);
+        place(BTN_B, ax - 14f * u, ay + 7.5f * u, br * 0.72f);
+        place(BTN_X, ax + 12.5f * u, ay - 7.5f * u, br * 0.65f);
+        place(BTN_Y, ax - 5.5f * u, ay - 13.5f * u, br * 0.65f);
+
+        // Floating analog stick resting position centered in the open lower area
+        stickRadius = Math.min(14.5f * u, deckH * 0.19f);
+        stickHomeX = w * 0.5f;
+        float lowerTop = bandY + 18f * u;
+        float lowerMid = (lowerTop + h) * 0.5f;
+        stickHomeY = Math.min(h - stickRadius - 3 * u, Math.max(lowerMid, h - 26f * u));
+
+        text.setTextSize(3.6f * u);
+        stroke.setStrokeWidth(0.55f * u);
+    }
+
+    private boolean hitsAnyButton(float x, float y) {
+        for (Button b : buttons) if (b.hit(x, y)) return true;
+        return false;
+    }
+
     private Button find(int mask) {
         for (Button b : buttons) if (b.mask == mask) return b;
         return null;
@@ -117,6 +196,7 @@ public class TouchControlsView extends View {
     private void place(int mask, float x, float y, float r) {
         Button b = find(mask);
         b.cx = x; b.cy = y; b.r = r;
+        b.rect = null;
     }
 
     private void rect(int mask, RectF r) {
@@ -131,14 +211,27 @@ public class TouchControlsView extends View {
 
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             float x = e.getX(idx), y = e.getY(idx);
-            if (stickPointer < 0 && x < getWidth() * 0.4f && y > getHeight() * 0.45f) {
-                stickPointer = id;
-                stickBaseX = stickKnobX = x;
-                stickBaseY = stickKnobY = y;
-            } else if (cPointer < 0 && dist(x, y, cBaseX, cBaseY) < cRadius * 1.8f) {
-                cPointer = id;
-                cKnobX = x;
-                cKnobY = y;
+            if (isPortrait) {
+                if (cPointer < 0 && dist(x, y, cBaseX, cBaseY) < cRadius * 1.65f) {
+                    cPointer = id;
+                    cKnobX = x;
+                    cKnobY = y;
+                } else if (stickPointer < 0 && y >= Math.min(portraitDeckTop, getHeight() * 0.45f)
+                        && !hitsAnyButton(x, y)) {
+                    stickPointer = id;
+                    stickBaseX = stickKnobX = x;
+                    stickBaseY = stickKnobY = y;
+                }
+            } else {
+                if (stickPointer < 0 && x < getWidth() * 0.4f && y > getHeight() * 0.45f) {
+                    stickPointer = id;
+                    stickBaseX = stickKnobX = x;
+                    stickBaseY = stickKnobY = y;
+                } else if (cPointer < 0 && dist(x, y, cBaseX, cBaseY) < cRadius * 1.8f) {
+                    cPointer = id;
+                    cKnobX = x;
+                    cKnobY = y;
+                }
             }
         } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
                 || action == MotionEvent.ACTION_CANCEL) {
@@ -231,6 +324,11 @@ public class TouchControlsView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        if (isPortrait) {
+            stroke.setColor(0x28FFFFFF);
+            c.drawLine(0, portraitDeckTop, getWidth(), portraitDeckTop, stroke);
+        }
+
         // main stick
         fill.setStyle(Paint.Style.FILL);
         fill.setColor(0x33FFFFFF);

@@ -115,4 +115,24 @@
     <string name="acdx_dolphin_setup">In Dolphin, tap \"Add Games\" (or Settings, Paths) once and choose the folder Download/ACDX. Afterwards this button starts Deluxe directly.</string>
     <string name="acdx_start">Start Deluxe</string>
     <string name="acdx_open_dolphin">Open Dolphin</string>
+    <string name="video_title">Graphics</string>
+    <string name="video_res">Resolution: %dp</string>
+    <string name="video_native">Resolution: native</string>
+    <string name="video_desc">Lower resolution runs smoother and saves battery on modest GPUs. Orientation supports landscape and portrait.</string>
+    <string name="video_change">Resolution</string>
+    <string name="video_orient_btn">View: %s</string>
+    <string name="video_orient_auto">Auto</string>
+    <string name="video_orient_landscape">Landscape</string>
+    <string name="video_orient_portrait">Portrait</string>
+    <string name="save_title">Save data</string>
+    <string name="save_present">Town save (%s)</string>
+    <string name="save_none">No town save yet</string>
+    <string name="save_desc">Import or export Dolphin-compatible .gci saves. Saves also live in Android/media/com.acpc.port/save.</string>
+    <string name="save_import">Import .gci</string>
+    <string name="save_export">Export .gci</string>
+    <string name="save_import_confirm">Replace your current town save with the chosen .gci file? The existing save will be backed up first.</string>
+    <string name="save_imported">Save imported.</string>
+    <string name="save_exported">Save exported.</string>
+    <string name="save_invalid">Not a valid Animal Crossing .gci save file (expected a 467 KB GAF* .gci file).</string>
+    <string name="storage_migrating">Moving data to Android/media…</string>
 </resources>

@@ -114,4 +114,24 @@
     <string name="acdx_dolphin_setup">En Dolphin, pulsa una vez «Add Games» (o Ajustes, Rutas) y elige la carpeta Download/ACDX. Después este botón inicia Deluxe directamente.</string>
     <string name="acdx_start">Iniciar Deluxe</string>
     <string name="acdx_open_dolphin">Abrir Dolphin</string>
+    <string name="video_title">Gráficos</string>
+    <string name="video_res">Resolución: %dp</string>
+    <string name="video_native">Resolución: nativa</string>
+    <string name="video_desc">Una resolución menor va más fluida y ahorra batería. La orientación admite horizontal y vertical.</string>
+    <string name="video_change">Resolución</string>
+    <string name="video_orient_btn">Vista: %s</string>
+    <string name="video_orient_auto">Auto</string>
+    <string name="video_orient_landscape">Horizontal</string>
+    <string name="video_orient_portrait">Vertical</string>
+    <string name="save_title">Partida guardada</string>
+    <string name="save_present">Partida (%s)</string>
+    <string name="save_none">Sin partida todavía</string>
+    <string name="save_desc">Importa o exporta partidas .gci compatibles con Dolphin. También están en Android/media/com.acpc.port/save.</string>
+    <string name="save_import">Importar .gci</string>
+    <string name="save_export">Exportar .gci</string>
+    <string name="save_import_confirm">¿Reemplazar tu partida actual con el archivo .gci elegido? Antes se hará una copia de seguridad.</string>
+    <string name="save_imported">Partida importada.</string>
+    <string name="save_exported">Partida exportada.</string>
+    <string name="save_invalid">No es un archivo .gci válido de Animal Crossing (se espera un .gci GAF* de 467 KB).</string>
+    <string name="storage_migrating">Moviendo datos a Android/media…</string>
 </resources>

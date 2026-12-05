@@ -52,10 +52,16 @@ typedef struct { u8 r, g, b, a; } GXColor;
 PCGXState g_gx;
 
 #if defined(PC_ENHANCEMENTS) || defined(TARGET_ANDROID)
-/* Aspect correction: factor = gc_aspect/actual_aspect, offset = content left edge in GC coords */
+/* Aspect correction: factor = gc_aspect/actual_aspect, offset = content left edge in GC coords.
+ * On portrait/narrow displays (win_aspect < 4:3), g_frame_* places an unstretched 4:3 game view
+ * near the top of the drawable so the lower region stays black for portrait touch controls. */
 static float g_aspect_factor = 1.0f;
 static float g_aspect_offset = 0.0f;
 static int   g_aspect_active = 0;
+static int   g_frame_x = 0;
+static int   g_frame_top = 0;
+static int   g_frame_w = PC_GC_WIDTH;
+static int   g_frame_h = PC_GC_HEIGHT;
 
 static void pc_gx_update_aspect(void) {
     float gc_aspect = (float)PC_GC_WIDTH / (float)PC_GC_HEIGHT;
@@ -64,10 +70,28 @@ static void pc_gx_update_aspect(void) {
         g_aspect_factor = gc_aspect / win_aspect;
         g_aspect_offset = (1.0f - g_aspect_factor) / 2.0f * (float)PC_GC_WIDTH;
         g_aspect_active = 1;
+        g_frame_x = 0;
+        g_frame_top = 0;
+        g_frame_w = g_pc_window_w;
+        g_frame_h = g_pc_window_h;
+    } else if (win_aspect < gc_aspect - 0.01f) {
+        int target_h = (int)((float)g_pc_window_w / gc_aspect + 0.5f);
+        if (target_h > g_pc_window_h) target_h = g_pc_window_h;
+        g_aspect_factor = 1.0f;
+        g_aspect_offset = 0.0f;
+        g_aspect_active = 0;
+        g_frame_x = 0;
+        g_frame_w = g_pc_window_w;
+        g_frame_h = target_h;
+        g_frame_top = (int)((float)(g_pc_window_h - target_h) * 0.06f);
     } else {
         g_aspect_factor = 1.0f;
         g_aspect_offset = 0.0f;
         g_aspect_active = 0;
+        g_frame_x = 0;
+        g_frame_top = 0;
+        g_frame_w = g_pc_window_w;
+        g_frame_h = g_pc_window_h;
     }
 }
 
@@ -402,10 +426,24 @@ void pc_gx_begin_frame(void) {
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, g_pc_window_w, g_pc_window_h);
     pc_gx_viewport_state_invalidate();
-#endif
+    glClearDepth(g_gx.clear_depth);
+    if (g_frame_w < g_pc_window_w || g_frame_h < g_pc_window_h) {
+        /* Clear letterbox bars to solid black, then clear only the 4:3 game rect with EFB clear color. */
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_SCISSOR_TEST);
+        glScissor(g_frame_x, g_pc_window_h - g_frame_top - g_frame_h, g_frame_w, g_frame_h);
+        glClearColor(g_gx.clear_color[0], g_gx.clear_color[1], g_gx.clear_color[2], g_gx.clear_color[3]);
+        glClear(GL_COLOR_BUFFER_BIT);
+    } else {
+        glClearColor(g_gx.clear_color[0], g_gx.clear_color[1], g_gx.clear_color[2], g_gx.clear_color[3]);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
+#else
     glClearDepth(g_gx.clear_depth);
     glClearColor(g_gx.clear_color[0], g_gx.clear_color[1], g_gx.clear_color[2], g_gx.clear_color[3]);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+#endif
     pc_profiler_add_time(PC_PROF_TIMER_GX_BEGIN, prof_start);
 }
 
@@ -1327,8 +1365,8 @@ void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
     g_gx.viewport[5] = farz;
 #if defined(PC_ENHANCEMENTS) || defined(TARGET_ANDROID)
     {
-        float sx = (float)g_pc_window_w / (float)PC_GC_WIDTH;
-        float sy = (float)g_pc_window_h / (float)PC_GC_HEIGHT;
+        float sx = (float)g_frame_w / (float)PC_GC_WIDTH;
+        float sy = (float)g_frame_h / (float)PC_GC_HEIGHT;
         float adj_left = left;
         float adj_wd = wd;
 
@@ -1343,10 +1381,10 @@ void GXSetViewport(f32 left, f32 top, f32 wd, f32 ht, f32 nearz, f32 farz) {
             }
         }
 
-        gl_x = (int)(adj_left * sx);
+        gl_x = g_frame_x + (int)(adj_left * sx);
         gl_w = (int)(adj_wd * sx);
         gl_h = (int)(ht * sy);
-        gl_y = g_pc_window_h - (int)(top * sy) - gl_h;
+        gl_y = g_pc_window_h - (g_frame_top + (int)(top * sy)) - gl_h;
     }
 #else
     /* GX is Y-down, GL is Y-up */
@@ -1386,12 +1424,12 @@ void GXSetScissor(u32 left, u32 top, u32 wd, u32 ht) {
     g_gx.scissor[3] = ht;
 #if defined(PC_ENHANCEMENTS) || defined(TARGET_ANDROID)
     {
-        float sx = (float)g_pc_window_w / (float)PC_GC_WIDTH;
-        float sy = (float)g_pc_window_h / (float)PC_GC_HEIGHT;
-        gl_x = (int)(left * sx);
+        float sx = (float)g_frame_w / (float)PC_GC_WIDTH;
+        float sy = (float)g_frame_h / (float)PC_GC_HEIGHT;
+        gl_x = g_frame_x + (int)(left * sx);
         gl_w = (int)(wd * sx);
         gl_h = (int)(ht * sy);
-        gl_y = g_pc_window_h - (int)(top * sy) - gl_h;
+        gl_y = g_pc_window_h - (g_frame_top + (int)(top * sy)) - gl_h;
     }
 #else
     /* GX is Y-down, GL is Y-up */
@@ -2049,11 +2087,11 @@ static void pc_gx_copy_tex_execute_impl(void* dest, GXBool clear) {
     if (out_wd > 4096 || out_ht > 4096) return;
 
 #if defined(PC_ENHANCEMENTS) || defined(TARGET_ANDROID)
-    /* Scale readback coordinates from GC coords to window resolution */
-    float sx = (float)g_pc_window_w / (float)PC_GC_WIDTH;
-    float sy = (float)g_pc_window_h / (float)PC_GC_HEIGHT;
-    int read_left = (int)(g_gx.tex_copy_src[0] * sx);
-    int read_top  = (int)(g_gx.tex_copy_src[1] * sy);
+    /* Scale readback coordinates from GC coords to active game frame */
+    float sx = (float)g_frame_w / (float)PC_GC_WIDTH;
+    float sy = (float)g_frame_h / (float)PC_GC_HEIGHT;
+    int read_left = g_frame_x + (int)(g_gx.tex_copy_src[0] * sx);
+    int read_top  = g_frame_top + (int)(g_gx.tex_copy_src[1] * sy);
     int read_wd   = (int)(out_wd * sx);
     int read_ht   = (int)(out_ht * sy);
 #else

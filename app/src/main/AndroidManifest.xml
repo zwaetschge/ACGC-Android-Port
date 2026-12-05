@@ -28,7 +28,7 @@
         <activity
             android:name=".GameActivity"
             android:exported="false"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="fullUser"
             android:configChanges="orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation|density"
             android:launchMode="singleTask"
             android:hardwareAccelerated="true" />
