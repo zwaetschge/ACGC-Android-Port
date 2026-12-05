@@ -36,6 +36,8 @@ public class GameActivity extends SDLActivity {
     private static final String[] ORIENTATIONS = {ORIENT_AUTO, ORIENT_LANDSCAPE, ORIENT_PORTRAIT};
 
     private TouchControlsView touchControls;
+    private int lastFixedW = -1;
+    private int lastFixedH = -1;
 
     @Override
     protected String[] getLibraries() {
@@ -49,16 +51,18 @@ public class GameActivity extends SDLActivity {
     }
 
     @Override
+    public void setOrientationBis(int w, int h, boolean resizable, String hint) {
+        // SDL_CreateWindow calls this from SDLThread; enforce the launcher's orientation choice.
+        runOnUiThread(this::applyOrientation);
+    }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         applyOrientation();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         extractAssetsOnce();
         super.onCreate(savedInstanceState);
-        String orientMode = orientation(this);
-        boolean portrait = ORIENT_PORTRAIT.equals(orientMode)
-                || (!ORIENT_LANDSCAPE.equals(orientMode)
-                && getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT);
-        limitRenderResolution(portrait);
+        setupRenderResolution();
         lockRefreshRate();
         if (mLayout != null && touchOverlayEnabled(this)) {
             touchControls = new TouchControlsView(this);
@@ -70,7 +74,9 @@ public class GameActivity extends SDLActivity {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        limitRenderResolution(newConfig.orientation == Configuration.ORIENTATION_PORTRAIT);
+        if (mSurface != null && mSurface.getWidth() > 0 && mSurface.getHeight() > 0) {
+            applyFixedSurfaceSize(mSurface.getWidth(), mSurface.getHeight());
+        }
     }
 
     /** Internal render short-side resolution in pixels, 0 = native. */
@@ -115,31 +121,46 @@ public class GameActivity extends SDLActivity {
         }
     }
 
-    /** A fixed-size surface is upscaled by the display compositor, so the GPU only fills the smaller buffer. */
-    private void limitRenderResolution(boolean portrait) {
+    /**
+     * A fixed-size surface is upscaled by the display compositor, so the GPU only fills the smaller
+     * buffer. Tracking actual view bounds keeps the buffer aspect ratio exact across rotations,
+     * portrait mode, foldables, and split-screen.
+     */
+    private void setupRenderResolution() {
         if (mSurface == null) return;
-        int target = renderHeight(this);
-        if (target <= 0) {
-            mSurface.getHolder().setSizeFromLayout();
-            return;
-        }
-        DisplayMetrics dm = new DisplayMetrics();
-        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
-        int shortSide = Math.min(dm.widthPixels, dm.heightPixels);
-        int longSide = Math.max(dm.widthPixels, dm.heightPixels);
-        if (shortSide <= target) {
-            mSurface.getHolder().setSizeFromLayout();
-            return;
-        }
-        int scaledLong = Math.round(longSide * (float) target / shortSide) & ~1;
-        // SDL adds the surface as wrap_content, which would show the small buffer unscaled
+        // SDL adds the surface as wrap_content, which would show a smaller fixed buffer unscaled.
         mSurface.setLayoutParams(new RelativeLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        if (portrait) {
-            mSurface.getHolder().setFixedSize(target, scaledLong);
-        } else {
-            mSurface.getHolder().setFixedSize(scaledLong, target);
+        mSurface.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            int vw = r - l, vh = b - t;
+            if (vw > 0 && vh > 0) applyFixedSurfaceSize(vw, vh);
+        });
+        DisplayMetrics dm = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+            applyFixedSurfaceSize(dm.widthPixels, dm.heightPixels);
         }
+    }
+
+    private void applyFixedSurfaceSize(int vw, int vh) {
+        if (mSurface == null) return;
+        int target = renderHeight(this);
+        int shortSide = Math.min(vw, vh);
+        if (target <= 0 || shortSide <= target) {
+            if (lastFixedW != 0 || lastFixedH != 0) {
+                lastFixedW = 0;
+                lastFixedH = 0;
+                mSurface.getHolder().setSizeFromLayout();
+            }
+            return;
+        }
+        float scale = (float) target / shortSide;
+        int fw = Math.round(vw * scale) & ~1;
+        int fh = Math.round(vh * scale) & ~1;
+        if (fw == lastFixedW && fh == lastFixedH) return;
+        lastFixedW = fw;
+        lastFixedH = fh;
+        mSurface.getHolder().setFixedSize(fw, fh);
     }
 
     /** The game is paced at 60 fps; on a 90/120 Hz panel that judders unless the display runs at 60. */

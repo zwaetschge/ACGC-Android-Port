@@ -357,13 +357,13 @@ public class TouchControlsView extends View {
                 float rr = b.rect.height() / 2;
                 c.drawRoundRect(b.rect, rr, rr, fill);
                 c.drawRoundRect(b.rect, rr, rr, stroke);
-                text.setColor(0xAA202020);
+                text.setColor(0xDDFFFFFF);
                 c.drawText(b.label, b.rect.centerX(), b.rect.centerY() + text.getTextSize() * 0.35f, text);
             } else {
                 c.drawCircle(b.cx, b.cy, b.r, fill);
                 c.drawCircle(b.cx, b.cy, b.r, stroke);
                 if (!b.label.isEmpty()) {
-                    text.setColor(b.mask == BTN_A || b.mask == BTN_B ? 0xCCFFFFFF : 0xAA202020);
+                    text.setColor(0xDDFFFFFF);
                     c.drawText(b.label, b.cx, b.cy + text.getTextSize() * 0.35f, text);
                 }
             }
