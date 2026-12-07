@@ -134,4 +134,12 @@
     <string name="save_exported">Partida exportada.</string>
     <string name="save_invalid">No es un archivo .gci válido de Animal Crossing (se espera un .gci GAF* de 467 KB).</string>
     <string name="storage_migrating">Moviendo datos a Android/media…</string>
+    <string name="logs_title">Registro de diagnóstico</string>
+    <string name="logs_ready">Registro de ejecución disponible</string>
+    <string name="logs_empty">Datos del dispositivo listos (inicia el juego para capturar el registro)</string>
+    <string name="logs_desc">Copia o exporta un registro completo (dispositivo, GPU, ajustes, registro y cierres) para adjuntarlo a un issue en GitHub.</string>
+    <string name="copy_log">Copiar registro</string>
+    <string name="export_log_github">Exportar registro (GitHub)</string>
+    <string name="log_copied">Registro copiado al portapapeles.</string>
+    <string name="log_exported">Registro exportado.</string>
 </resources>

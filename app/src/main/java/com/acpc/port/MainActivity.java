@@ -46,6 +46,7 @@ public class MainActivity extends Activity {
     private enum Purpose { US_DISC, EU_DISC, HD_ZIP, ACDX_SOURCE, IMPORT_SAVE }
 
     private static final int REQ_EXPORT_SAVE = 200;
+    private static final int REQ_EXPORT_LOG = 201;
 
     // palette
     private static final int BG_TOP = 0xFF0E2A22, BG_BOTTOM = 0xFF1B4334;
@@ -127,7 +128,7 @@ public class MainActivity extends Activity {
         root.addView(hint);
 
         // cards, two columns on wide screens
-        View[] cards = {discCard(rom), saveCard(), hdCard(), languageCard(), videoCard(), controlsCard(), multiplayerCard(), deluxeCard()};
+        View[] cards = {discCard(rom), saveCard(), hdCard(), languageCard(), videoCard(), controlsCard(), multiplayerCard(), deluxeCard(), logsCard()};
         if (getResources().getConfiguration().screenWidthDp >= 700) {
             for (int i = 0; i < cards.length; i += 2) {
                 root.addView(pair(cards[i], i + 1 < cards.length ? cards[i + 1] : null));
@@ -309,6 +310,32 @@ public class MainActivity extends Activity {
             actions(c, pill(getString(R.string.mp_server_short), GHOST, TEXT, this::serverDialog));
         }
         return c;
+    }
+
+    private View logsCard() {
+        LinearLayout c = card("📋", getString(R.string.logs_title));
+        boolean has = LogExporter.hasRuntimeLog(this);
+        status(c, has ? GREEN : GREY, getString(has ? R.string.logs_ready : R.string.logs_empty));
+        desc(c, getString(R.string.logs_desc));
+        actions(c,
+                pill(getString(R.string.copy_log), GHOST, TEXT, this::copyLog),
+                pill(getString(R.string.export_log_github), GHOST, TEXT, this::exportLog));
+        return c;
+    }
+
+    private void copyLog() {
+        runTask(getString(R.string.logs_title), pd -> {
+            LogExporter.copyToClipboard(this);
+            runOnUiThread(() -> toast(getString(R.string.log_copied)));
+        });
+    }
+
+    private void exportLog() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TITLE, LogExporter.suggestedFilename());
+        startActivityForResult(i, REQ_EXPORT_LOG);
     }
 
     private View deluxeCard() {
@@ -631,6 +658,13 @@ public class MainActivity extends Activity {
             runTask(getString(R.string.save_title), pd -> {
                 SaveManager.exportSave(this, uri);
                 runOnUiThread(() -> toast(getString(R.string.save_exported)));
+            });
+            return;
+        }
+        if (requestCode == REQ_EXPORT_LOG) {
+            runTask(getString(R.string.logs_title), pd -> {
+                LogExporter.exportToUri(this, uri);
+                runOnUiThread(() -> toast(getString(R.string.log_exported)));
             });
             return;
         }

@@ -134,4 +134,12 @@
     <string name="save_exported">Sauvegarde exportée.</string>
     <string name="save_invalid">Fichier .gci Animal Crossing invalide (fichier GAF* .gci de 467 Ko attendu).</string>
     <string name="storage_migrating">Déplacement des données vers Android/media…</string>
+    <string name="logs_title">Journal de diagnostic</string>
+    <string name="logs_ready">Journal d\'exécution disponible</string>
+    <string name="logs_empty">Infos appareil prêtes (lance le jeu pour capturer le journal)</string>
+    <string name="logs_desc">Copie ou exporte un journal complet (appareil, GPU, réglages, journal et plantages) à joindre à un ticket GitHub.</string>
+    <string name="copy_log">Copier le journal</string>
+    <string name="export_log_github">Exporter le journal (GitHub)</string>
+    <string name="log_copied">Journal copié dans le presse-papiers.</string>
+    <string name="log_exported">Journal exporté.</string>
 </resources>

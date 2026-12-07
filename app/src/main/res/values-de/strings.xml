@@ -134,4 +134,12 @@
     <string name="save_exported">Spielstand exportiert.</string>
     <string name="save_invalid">Keine gültige Animal-Crossing-.gci-Datei (erwartet wird eine 467-KB-GAF*-.gci-Datei).</string>
     <string name="storage_migrating">Verschiebe Daten nach Android/media…</string>
+    <string name="logs_title">Diagnose-Log</string>
+    <string name="logs_ready">Laufzeit-Log vorhanden</string>
+    <string name="logs_empty">Gerätedaten bereit (Spiel starten für Laufzeit-Log)</string>
+    <string name="logs_desc">Kopiere oder exportiere ein vollständiges Diagnose-Log (Gerät, GPU, Einstellungen, Laufzeit-Log und Abstürze) für GitHub-Issues.</string>
+    <string name="copy_log">Log kopieren</string>
+    <string name="export_log_github">Log für GitHub exportieren</string>
+    <string name="log_copied">Log in die Zwischenablage kopiert.</string>
+    <string name="log_exported">Log exportiert.</string>
 </resources>
